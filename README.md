@@ -331,27 +331,30 @@ Scrollbars follow the theme too: `color-scheme` switches with the theme (plus `s
 
 | Variable | Light | Dark | Usage |
 |----------|-------|------|-------|
-| `--bg-primary` | `#ffffff` | `#1a1b1e` | Editor background, body |
-| `--bg-secondary` | `#f8f9fa` | `#25262b` | Preview pane background |
-| `--bg-tertiary` | `#e9ecef` | `#2c2e33` | Buttons, badges, blockquotes |
-| `--bg-header` | `#ffffff` | `#1a1b1e` | Header background |
-| `--text-primary` | `#212529` | `#e4e5e7` | Main text color |
-| `--text-secondary` | `#495057` | `#b4b6ba` | Secondary text |
-| `--text-muted` | `#6c757d` | `#8b8d92` | Placeholder, filename badge |
-| `--border-color` | `#dee2e6` | `#373a40` | Borders, dividers |
-| `--border-light` | `#e9ecef` | `#2c2e33` | Subtle borders (h2, pre) |
-| `--accent` | `#4263eb` | `#5c7cfa` | Active buttons, links, links hover |
-| `--accent-hover` | `#3b5bdb` | `#748ffc` | Button hover state |
-| `--accent-light` | `#edf2ff` | `#1c2333` | Active button background |
-| `--code-bg` | `#f1f3f5` | `#2c2e33` | Inline code and code blocks |
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | `0 1px 2px rgba(0,0,0,0.2)` | Header shadow |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.07)` | `0 4px 6px rgba(0,0,0,0.3)` | Elevated elements |
+| `--bg-app` | `#f3f4f7` | `#101216` | App background behind the panes |
+| `--bg-primary` | `#fcfcfd` | `#171a20` | Editor surface (soft off-white, never pure white) |
+| `--bg-secondary` | `#f3f4f6` | `#1d2027` | Preview pane background |
+| `--bg-tertiary` | `#e9ecf0` | `#262b33` | Hover fills, table headers |
+| `--bg-header` | `#fcfcfd` | `#171a20` | Header background (rendered translucent with backdrop blur) |
+| `--text-primary` | `#20242e` | `#e7e9ee` | Main text color |
+| `--text-secondary` | `#4d5565` | `#a9b0bc` | Secondary text |
+| `--text-muted` | `#7c8494` | `#7e8694` | Placeholder, filename badge, list markers |
+| `--border-color` | `#e1e4ea` | `#2c313b` | Borders, dividers |
+| `--border-light` | `#eceef2` | `#242832` | Hairlines (header, h1 rule, code borders) |
+| `--accent` | `#5e6ad2` | `#7c86e3` | Active buttons, links, Save button |
+| `--accent-hover` | `#4f5cc4` | `#8f97ec` | Button hover state |
+| `--accent-light` | `#eef0fb` | `#23283d` | Text selection background |
+| `--code-bg` | `#eef0f3` | `#22262f` | Inline code and code blocks |
+| `--shadow-sm` | `0 1px 2px rgba(16,24,40,0.06)` | `0 1px 2px rgba(0,0,0,0.35)` | Active segmented button, images |
+| `--shadow-md` | `0 12px 32px -8px rgba(16,24,40,0.18), 0 2px 8px rgba(16,24,40,0.08)` | `0 12px 32px -8px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.35)` | Menu, modal, snap hint |
 | `--radius-sm` | `6px` | — | Buttons, badges |
-| `--radius-md` | `8px` | — | Code blocks, images |
-| `--radius-lg` | `12px` | — | Cards (unused) |
-| `--transition` | `0.2s ease` | — | All animated transitions |
-| `--font-mono` | SF Mono, Fira Code, Cascadia Code, Consolas | — | Editor, code |
-| `--font-sans` | System font stack | — | UI text |
+| `--radius-md` | `10px` | — | Code blocks, images, segmented pill |
+| `--radius-lg` | `14px` | — | Modal |
+| `--transition` | `0.16s ease` | — | Paint-only transitions (background/color/border) |
+| `--font-mono` | JetBrains Mono (Google Fonts), fallback SF Mono, Fira Code, Cascadia Code, Consolas | — | Editor (ligatures on), code |
+| `--font-sans` | Inter (Google Fonts), fallback system UI stack | — | UI text, preview |
+
+UI type loads Inter (400–700) and JetBrains Mono (400/500/600 + italic) from Google Fonts with `display=swap`; offline or blocked, the system stacks take over with no layout dependency on the network.
 
 **Theme toggle logic**:
 - Button swaps `data-theme` attribute on `<html>` between `'light'` and `'dark'`
@@ -429,7 +432,7 @@ md_viewer/
 ## Key Implementation Details
 
 ### Layout
-- Header: `position: sticky; top: 0; z-index: 100` with a flat single bottom border (no stacked shadow) and three-section flex layout (`header-left`, `header-center`, `header-right`): title + filename pill (which also drives the tab title — filename, else `MdViewer`) on the left; formatting toolbar plus a segmented view-mode/zoom pill in the center; Open/Save/Share, theme toggle, and the settings gear on the right
+- Header: `position: sticky; top: 0; z-index: 100`, 48px tall, translucent (`color-mix` + backdrop blur over `--bg-header`) with a single hairline bottom border (no stacked shadow) and three-section flex layout (`header-left`, `header-center`, `header-right`): logo mark + title + filename pill (which also drives the tab title — filename, else `MdViewer`) on the left; formatting toolbar plus a segmented view-mode/zoom pill in the center; Open/Save/Share, theme toggle, and the settings gear on the right
 - `header-left` and `header-right` both have `flex: 1` (with `min-width: 0` so the filename truncates instead of squeezing the controls) to center `header-center`
 - Main area: `display: flex` column on `body` (`100dvh`, `overflow: hidden`) with `.app-main { flex: 1; min-height: 0 }` — the page itself never scrolls, so no phantom outer scrollbar; panes scroll internally
 - Panes: `flex: 1` with `overflow: hidden`; hidden panes collapse via `flex: 0 0 0`
