@@ -73,22 +73,25 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.625rem 1.25rem;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
   background: var(--bg-header);
+  /* Single flat border only — no shadow stacked on top of it. */
   border-bottom: 1px solid var(--border-color);
-  box-shadow: var(--shadow-sm);
   position: sticky;
   top: 0;
   z-index: 100;
   flex-shrink: 0;
+  user-select: none;
   transition: background var(--transition), border-color var(--transition);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   flex: 1;
+  min-width: 0;
 }
 
 .app-title {
@@ -99,12 +102,14 @@ body {
 }
 
 .filename-display {
-  font-size: 0.8125rem;
-  color: var(--text-muted);
-  background: var(--bg-tertiary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
   padding: 0.25rem 0.625rem;
-  border-radius: var(--radius-sm);
-  max-width: 200px;
+  border-radius: 999px;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -118,19 +123,22 @@ body {
 .header-center {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .toolbar-group {
-  border-right: 1px solid var(--border-color);
-  padding-right: 0.75rem;
+  border-right: 1px solid var(--border-light);
+  padding-right: 0.5rem;
+  flex-shrink: 0;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.375rem;
   flex: 1;
+  min-width: 0;
   justify-content: flex-end;
 }
 
@@ -152,7 +160,8 @@ body {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all var(--transition);
+  /* Paint-only properties: `all` would animate layout props too. */
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
   font-family: inherit;
 }
 
@@ -165,14 +174,64 @@ body {
   transform: scale(0.97);
 }
 
-.btn-view {
-  padding: 0.5rem;
+.btn:focus-visible,
+.menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
-.btn-view.active {
-  background: var(--accent-light);
+/* Icon-only header buttons: one consistent 36px target everywhere. */
+.btn-toolbar,
+.btn-view,
+.btn-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.btn-toolbar:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.btn-toolbar:disabled:hover {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+/* View modes + zoom as one segmented pill instead of outlined loose buttons. */
+.segmented {
+  align-items: center;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.segmented .btn-view {
+  border-radius: var(--radius-sm);
+}
+
+.segmented .btn-view:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.segmented .btn-view.active {
+  background: var(--bg-primary);
   color: var(--accent);
-  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.segment-separator {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--border-color);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .btn-view:disabled {
@@ -187,7 +246,9 @@ body {
 
 .zoom-level {
   font-variant-numeric: tabular-nums;
-  min-width: 3.25rem;
+  width: auto;
+  min-width: 3rem;
+  padding: 0 0.375rem;
 }
 
 /* Themed scrollbars (Chromium/Safari): track stays transparent so the pane
@@ -226,13 +287,17 @@ body {
   background-clip: content-box;
 }
 
-.btn-toolbar {
-  padding: 0.5rem;
-}
-
 .btn-toolbar:hover {
   background: var(--bg-tertiary);
   color: var(--accent);
+}
+
+/* File actions in the header: ghost-bordered, except Save as the one
+   primary (accent-filled) action. Labels collapse to icon-only ≤1100px. */
+.btn-action {
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  flex-shrink: 0;
 }
 
 .btn-file {
@@ -242,6 +307,19 @@ body {
 .btn-file:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: transparent;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #fff;
 }
 
 /* Settings menu (gear): right-aligned panel; flyouts open leftward so
@@ -255,6 +333,9 @@ body {
   top: calc(100% + 0.5rem);
   right: 0;
   min-width: 13rem;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 4.5rem);
+  overflow-y: auto;
   padding: 0.375rem;
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
@@ -446,13 +527,7 @@ body {
   border-radius: var(--radius-sm);
 }
 
-.menu-theme {
-  align-self: center;
-  border-color: var(--border-color);
-}
-
 .btn-theme {
-  padding: 0.5rem;
   position: relative;
 }
 
@@ -485,7 +560,10 @@ body {
   min-width: 0;
   overflow: hidden;
   visibility: visible;
-  transition: flex var(--transition), opacity var(--transition), visibility var(--transition);
+  /* No flex transition: animating it reflows the whole preview every frame
+     (~200ms of layout thrash on large docs). View switches are instant;
+     opacity still covers the snap-collapse fade. */
+  transition: opacity var(--transition), visibility var(--transition);
 }
 
 .pane.hidden {
@@ -516,9 +594,8 @@ body {
   display: none;
 }
 
-/* While dragging, flex must apply instantly (1:1 pointer follow) — the base
-   .pane flex transition would otherwise trail ~200ms behind the cursor and
-   feel sluggish. Opacity/visibility transitions stay for the snap preview. */
+/* While dragging, flex applies instantly (1:1 pointer follow); opacity and
+   visibility transitions stay for the snap preview. */
 .app-main.dragging .pane {
   transition: opacity var(--transition), visibility var(--transition);
 }
@@ -587,7 +664,8 @@ body {
 }
 
 .editor-pane {
-  border-right: 1px solid var(--border-color);
+  /* No border-right: the divider grip is the split boundary. A static
+     border here doubled up as a second line next to the grip. */
   display: flex;
   flex-direction: column;
 }
@@ -933,6 +1011,24 @@ body {
   display: flex;
 }
 
+/* Between tablet and desktop widths the header runs out of room first:
+   collapse Open/Save/Share to icon-only (labels return on wide screens) and
+   let the filename pill shrink instead of squeezing the controls. */
+@media (max-width: 1100px) {
+  .btn-label {
+    display: none;
+  }
+
+  .btn-action {
+    width: 2.25rem;
+    padding: 0;
+  }
+
+  .filename-display {
+    max-width: 140px;
+  }
+}
+
 @media (max-width: 768px) {
   .app-header {
     flex-wrap: wrap;
@@ -940,10 +1036,52 @@ body {
     padding: 0.5rem 0.75rem;
   }
 
+  .header-left {
+    flex: 1 1 auto;
+  }
+
+  .header-right {
+    flex: 0 0 auto;
+  }
+
+  /* Second header row, horizontally scrollable when toolbar + segmented
+     control don't fit a narrow screen. Auto margins center the groups when
+     they fit and collapse to 0 (scrollable from the left) when they don't. */
   .header-center {
     order: 3;
     width: 100%;
-    justify-content: center;
+    overflow-x: auto;
+    padding-bottom: 0.125rem;
+  }
+
+  .toolbar-group {
+    margin-left: auto;
+  }
+
+  .segmented {
+    margin-right: auto;
+  }
+
+  /* 40px touch targets on touch-sized screens. */
+  .btn-toolbar,
+  .btn-view,
+  .btn-icon,
+  .btn-action {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .zoom-level {
+    width: auto;
+    min-width: 3rem;
+  }
+
+  .app-title {
+    font-size: 1rem;
+  }
+
+  .filename-display {
+    max-width: 8rem;
   }
 
   .app-main {
@@ -958,7 +1096,6 @@ body {
   /* On mobile the preview (reading) pane goes on top, editor below. */
   .editor-pane {
     order: 2;
-    border-right: none;
   }
 
   .preview-pane {
@@ -966,7 +1103,45 @@ body {
     border-bottom: 1px solid var(--border-color);
   }
 
-  .preview {
+  .editor {
     padding: 1rem;
+  }
+
+  .preview {
+    padding: 1rem 0.875rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .filename-display {
+    max-width: 5.5rem;
+  }
+
+  .zoom-level {
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+
+  .editor {
+    padding: 0.875rem;
+  }
+
+  .preview {
+    padding: 0.875rem 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pane,
+  .btn,
+  .menu-switch,
+  .menu-switch::after,
+  .preview h1 .anchor,
+  .preview h2 .anchor,
+  .preview h3 .anchor,
+  .preview h4 .anchor,
+  .preview h5 .anchor,
+  .preview h6 .anchor {
+    transition: none;
   }
 }

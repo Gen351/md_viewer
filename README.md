@@ -22,7 +22,7 @@ User Input (keyboard/toolbar) → State Update → Debounce (100ms) → Render �
 7. `configureMarked()` — creates the site and standard `marked.Marked` instances with custom renderers (heading anchors/IDs, link targets)
 8. `bindEvents()` — attaches all event listeners
 9. `renderPreview()` — renders initial content
-10. `updateFilenameDisplay()` — shows filename badge if present
+10. `updateFilenameDisplay()` — shows the filename badge if present and sets the tab title to the filename (or `MdViewer` when no file is open)
 
 ### State Management
 
@@ -125,7 +125,7 @@ Hidden panes are also removed from keyboard focus and assistive tech: the pane g
 
 ### Formatting Toolbar
 
-Six toolbar buttons in the header center, separated from view-mode buttons by a vertical divider. Each manipulates the textarea selection:
+Six toolbar buttons in the header center, separated from the view/zoom segmented control by a vertical divider. Each manipulates the textarea selection. In **View-Only** mode the toolbar is disabled (it would otherwise edit the hidden editor):
 
 | Button | Behavior | Wraps Selection? | Placeholder |
 |--------|----------|------------------|-------------|
@@ -189,6 +189,7 @@ Shortcut handlers call `e.preventDefault()` to suppress default browser behavior
 - Creates a `Blob` with `text/markdown;charset=utf-8` MIME type
 - Generates object URL, creates temporary `<a>` element with `download` attribute
 - Programmatically clicks it, then removes element and revokes URL
+- Adopts the download filename as `state.filename` (badge, tab title, and persisted name), since this is the only save path in browsers without the File System Access API
 
 ### Sharing & Link Import
 
@@ -266,7 +267,7 @@ Fenced code blocks with an explicit language tag are syntax-highlighted via **hi
 
 ### Settings Menu
 
-File and display settings live behind the **gear button** in header-right: Open / Save / Share rows, a **Math ▸** flyout (the six math modes plus the **Display math spacing** slider at the bottom), a **Code Themes ▸** flyout, the **Standard Markdown** toggle, and the icon-only theme button. Both flyouts open leftward so they never clip off the viewport edge (on ≤480px screens they expand inline instead). Picking a math mode or code theme applies it and moves the ✓ checkmark but leaves the menu open, so more options can be tried; the Standard Markdown toggle likewise keeps the menu open. The Math row is disabled while Standard mode is active, and keyboard navigation skips it. The menu closes only on outside click, on `Escape` (before the split-view reset), on the gear button, or on Open/Save/Share (which launch pickers/modals); arrow keys navigate rows (the range input keeps its own Arrow/Home/End behavior); focus returns to the gear on dismiss.
+Everyday actions live directly in header-right — **Open**, **Save** (the accent-filled primary button), **Share**, and the icon-only theme toggle — so they are one click away. The **gear menu** holds settings only: a **Math ▸** flyout (the six math modes plus the **Display math spacing** slider at the bottom), a **Code Themes ▸** flyout, and the **Standard Markdown** toggle. Both flyouts open leftward so they never clip off the viewport edge (on ≤480px screens they expand inline instead). Picking a math mode or code theme applies it and moves the ✓ checkmark but leaves the menu open, so more options can be tried; the Standard Markdown toggle likewise keeps the menu open. The Math row is disabled while Standard mode is active, and keyboard navigation skips it. The menu closes only on outside click, on `Escape` (before the split-view reset), or on the gear button; arrow keys navigate rows (the range input keeps its own Arrow/Home/End behavior); focus returns to the gear on dismiss.
 
 ### Live Preview Rendering Pipeline
 
@@ -413,9 +414,7 @@ md_viewer/
 │       └── app.js          # All application logic in a single IIFE
 ├── docs/
 │   ├── DEVELOPMENT_PLAN.md # Phased build plan (completed)
-│   ├── firebase_sharing_auth_instruction_dev.md   # Firebase setup (developer)
-│   ├── firebase_sharing_auth_instruction_agent.md # Agent implementation instructions
-│   ├── firebase_sharing_plan.md                   # Trackable implementation plan
+│   ├── IMPROVEMENT_SUGGESTIONS.md # Prioritized UI/use-case suggestions (not yet implemented)
 │   └── MARKDOWN_VIEWER_EDITOR.md  # Initial design brief
 ├── README.md               # This file
 └── AGENTS.md               # AI agent instructions and project conventions
@@ -424,13 +423,13 @@ md_viewer/
 ## Key Implementation Details
 
 ### Layout
-- Header: `position: sticky; top: 0; z-index: 100` with three-section flex layout (`header-left`, `header-center`, `header-right`)
-- `header-left` and `header-right` both have `flex: 1` to center `header-center`
+- Header: `position: sticky; top: 0; z-index: 100` with a flat single bottom border (no stacked shadow) and three-section flex layout (`header-left`, `header-center`, `header-right`): title + filename pill (which also drives the tab title — filename, else `MdViewer`) on the left; formatting toolbar plus a segmented view-mode/zoom pill in the center; Open/Save/Share, theme toggle, and the settings gear on the right
+- `header-left` and `header-right` both have `flex: 1` (with `min-width: 0` so the filename truncates instead of squeezing the controls) to center `header-center`
 - Main area: `display: flex` column on `body` (`100dvh`, `overflow: hidden`) with `.app-main { flex: 1; min-height: 0 }` — the page itself never scrolls, so no phantom outer scrollbar; panes scroll internally
 - Panes: `flex: 1` with `overflow: hidden`; hidden panes collapse via `flex: 0 0 0`
-- Split divider (`#paneDivider`, Split mode only): drag to resize 20–80% (flex transition disabled mid-drag so the handle tracks the pointer 1:1); pushing past either edge arms a Windows-snap-style collapse preview (dying pane fades, survivor glows, hint badge) committed on release to the matching view mode; double-click the divider (or re-click the Split toolbar button while already split) resets to 50/50; `Escape` mid-drag cancels; keyboard arrows nudge, `Enter` commits an armed snap
+- Split divider (`#paneDivider`, Split mode only): drag to resize 20–80% (flex applies instantly so the handle tracks the pointer 1:1 — panes carry no flex transition at all, since animating it reflowed the whole preview every frame on view switches); pushing past either edge arms a Windows-snap-style collapse preview (dying pane fades, survivor glows, hint badge) committed on release to the matching view mode; double-click the divider (or re-click the Split toolbar button while already split) resets to 50/50; `Escape` mid-drag cancels; keyboard arrows nudge, `Enter` commits an armed snap
 - Preview pane: `scroll-behavior: smooth` for anchor-based smooth scrolling
-- Responsive: at `≤768px`, header wraps, center section goes full-width below, panes stack vertically
+- Responsive: at `≤1100px` the Open/Save/Share labels collapse to icon-only; at `≤768px` the header wraps (title + file/theme actions on row one, a horizontally scrollable toolbar/segmented row below, 40px touch targets) and panes stack vertically; at `≤480px` flyouts expand inline inside the menu
 
 ### Heading Anchors
 - Site mode: each heading gets a `position: relative` container with an `.anchor` link absolutely positioned to the left

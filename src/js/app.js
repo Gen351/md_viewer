@@ -448,6 +448,12 @@
     // If focus is inside the pane being hidden, the browser moves it to <body>.
     const editorHidden = editorPane.classList.contains('hidden');
     const previewHidden = previewPane.classList.contains('hidden');
+
+    // Formatting tools act on the editor: disable them in view-only mode
+    // instead of letting them edit a hidden textarea.
+    [elements.btnBold, elements.btnH1, elements.btnItalic,
+     elements.btnList, elements.btnLink, elements.btnCode]
+      .forEach(btn => { if (btn) btn.disabled = editorHidden; });
     editorPane.inert = editorHidden;
     previewPane.inert = previewHidden;
     if (editorHidden) {
@@ -474,9 +480,16 @@
 
   function updateViewButtons() {
     const { btnFocus, btnSplit, btnViewOnly } = elements;
-    btnFocus.classList.toggle('active', state.viewMode === VIEW_MODES.FOCUS);
-    btnSplit.classList.toggle('active', state.viewMode === VIEW_MODES.SPLIT);
-    btnViewOnly.classList.toggle('active', state.viewMode === VIEW_MODES.VIEW_ONLY);
+    const modes = [
+      [btnFocus, state.viewMode === VIEW_MODES.FOCUS],
+      [btnSplit, state.viewMode === VIEW_MODES.SPLIT],
+      [btnViewOnly, state.viewMode === VIEW_MODES.VIEW_ONLY]
+    ];
+    modes.forEach(([btn, active]) => {
+      if (!btn) return;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
   }
 
   // Shared content zoom for editor + preview (single level, both panes).
@@ -1425,6 +1438,11 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    // The download carries this name, so the badge/tab title should too
+    // (this is the only save path in browsers without the File System API).
+    state.filename = filename;
+    updateFilenameDisplay();
+    saveState();
   }
 
   // Share link compression (native DEFLATE, no dependencies). Payloads
@@ -1609,6 +1627,9 @@
     } else {
       filenameDisplay.classList.remove('visible');
     }
+    // Tab title follows the file: filename when one is open/saved, else the
+    // app name. This is the single place document.title is set.
+    document.title = state.filename || 'MdViewer';
   }
 
   function insertFormat(before, after = '') {

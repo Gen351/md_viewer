@@ -2,9 +2,6 @@
 AGENTS.md
 DEVELOPMENT_PLAN.md
 
-# Firebase config (local only)
-src/js/firebase-config.js
-
 # my tokens ;]
 super_secret_super_sensitive_very_expensive_tokens.txt
 
