@@ -335,7 +335,7 @@ Scrollbars follow the theme too: `color-scheme` switches with the theme (plus `s
 | `--bg-primary` | `#fcfcfd` | `#171a20` | Editor surface (soft off-white, never pure white) |
 | `--bg-secondary` | `#f3f4f6` | `#1d2027` | Preview pane background |
 | `--bg-tertiary` | `#e9ecf0` | `#262b33` | Hover fills, table headers |
-| `--bg-header` | `#fcfcfd` | `#171a20` | Header background (rendered translucent with backdrop blur) |
+| `--bg-header` | `#fcfcfd` | `#171a20` | Header fallback background (the glass `--glass-bg` renders on top) |
 | `--text-primary` | `#20242e` | `#e7e9ee` | Main text color |
 | `--text-secondary` | `#4d5565` | `#a9b0bc` | Secondary text |
 | `--text-muted` | `#7c8494` | `#7e8694` | Placeholder, filename badge, list markers |
@@ -344,6 +344,13 @@ Scrollbars follow the theme too: `color-scheme` switches with the theme (plus `s
 | `--accent` | `#5e6ad2` | `#7c86e3` | Active buttons, links, Save button |
 | `--accent-hover` | `#4f5cc4` | `#8f97ec` | Button hover state |
 | `--accent-light` | `#eef0fb` | `#23283d` | Text selection background |
+| `--glass-bg` | `rgba(255,255,255,0.65)` | `rgba(15,23,42,0.65)` | Frosted-glass header surface (fixed, `blur(12px) saturate(180%)`) |
+| `--glass-border` | `rgba(255,255,255,0.35)` | `rgba(255,255,255,0.1)` | Header hairline border |
+| `--glass-highlight` | `rgba(255,255,255,0.5)` | `rgba(255,255,255,0.12)` | Inner top-edge highlight on glass surfaces/controls |
+| `--glass-btn-bg` / `--glass-btn-hover` | `rgba(255,255,255,0.42)` / `0.64` | `rgba(255,255,255,0.06)` / `0.12` | Glass pills (segmented control, Open/Share/theme/gear, filename pill; `blur(8px)`) |
+| `--glass-active-bg` | `rgba(255,255,255,0.88)` | `rgba(255,255,255,0.16)` | Active segmented-control segment |
+| `--accent-glass` (+ `--accent-glass-border`) | `rgba(94,106,210,0.88)` | `rgba(99,111,214,0.82)` | Save button / logo: tinted translucent accent glass |
+| `--header-overlay` | `3rem` (desktop), `0` (≤768px) | — | Fixed-header height the panes' top padding clears |
 | `--code-bg` | `#eef0f3` | `#22262f` | Inline code and code blocks |
 | `--shadow-sm` | `0 1px 2px rgba(16,24,40,0.06)` | `0 1px 2px rgba(0,0,0,0.35)` | Active segmented button, images |
 | `--shadow-md` | `0 12px 32px -8px rgba(16,24,40,0.18), 0 2px 8px rgba(16,24,40,0.08)` | `0 12px 32px -8px rgba(0,0,0,0.55), 0 2px 8px rgba(0,0,0,0.35)` | Menu, modal, snap hint |
@@ -432,7 +439,7 @@ md_viewer/
 ## Key Implementation Details
 
 ### Layout
-- Header: `position: sticky; top: 0; z-index: 100`, 48px tall, translucent (`color-mix` + backdrop blur over `--bg-header`) with a single hairline bottom border (no stacked shadow) and three-section flex layout (`header-left`, `header-center`, `header-right`): logo mark + title + filename pill (which also drives the tab title — filename, else `MdViewer`) on the left; formatting toolbar plus a segmented view-mode/zoom pill in the center; Open/Save/Share, theme toggle, and the settings gear on the right
+- Header: fixed (`position: fixed; top: 0`, z-index 100) 48px frosted-glass bar (`--glass-bg` + `backdrop-filter: blur(12px) saturate(180%)`, translucent hairline border + soft ambient shadow) overlaid on the panes — editor/preview top padding offsets by `--header-overlay` (3rem) so content starts below it and scrolls *underneath* the blur; at ≤768px the header returns to an in-flow sticky two-row bar and the offset is 0. Three-section flex layout (`header-left`, `header-center`, `header-right`): logo mark + title + filename pill (which also drives the tab title — filename, else `MdViewer`) on the left; formatting toolbar plus a frosted segmented view-mode/zoom pill in the center; glass Open/Save/Share (Save is tinted accent glass), theme toggle, and the settings gear on the right
 - `header-left` and `header-right` both have `flex: 1` (with `min-width: 0` so the filename truncates instead of squeezing the controls) to center `header-center`
 - Main area: `display: flex` column on `body` (`100dvh`, `overflow: hidden`) with `.app-main { flex: 1; min-height: 0 }` — the page itself never scrolls, so no phantom outer scrollbar; panes scroll internally
 - Panes: `flex: 1` with `overflow: hidden`; hidden panes collapse via `flex: 0 0 0`

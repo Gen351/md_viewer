@@ -15,6 +15,20 @@
   --accent: #5e6ad2;
   --accent-hover: #4f5cc4;
   --accent-light: #eef0fb;
+  /* Frosted-glass chrome (header + header controls only; panes stay solid) */
+  --glass-bg: rgba(255, 255, 255, 0.65);
+  --glass-border: rgba(255, 255, 255, 0.35);
+  --glass-highlight: rgba(255, 255, 255, 0.5);
+  --glass-shadow: 0 8px 32px rgba(16, 24, 40, 0.12);
+  --glass-btn-bg: rgba(255, 255, 255, 0.42);
+  --glass-btn-hover: rgba(255, 255, 255, 0.64);
+  --glass-btn-border: rgba(255, 255, 255, 0.55);
+  --glass-active-bg: rgba(255, 255, 255, 0.88);
+  --accent-glass: rgba(94, 106, 210, 0.88);
+  --accent-glass-border: rgba(255, 255, 255, 0.45);
+  /* Height of the fixed glass header; panes pad their tops by this so
+     content starts below it and scrolls underneath. 0 when in-flow (mobile). */
+  --header-overlay: 3rem;
   --code-bg: #eef0f3;
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
   --shadow-md: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 2px 8px rgba(16, 24, 40, 0.08);
@@ -45,6 +59,16 @@
   --accent: #7c86e3;
   --accent-hover: #8f97ec;
   --accent-light: #23283d;
+  --glass-bg: rgba(15, 23, 42, 0.65);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --glass-btn-bg: rgba(255, 255, 255, 0.06);
+  --glass-btn-hover: rgba(255, 255, 255, 0.12);
+  --glass-btn-border: rgba(255, 255, 255, 0.14);
+  --glass-active-bg: rgba(255, 255, 255, 0.16);
+  --accent-glass: rgba(99, 111, 214, 0.82);
+  --accent-glass-border: rgba(255, 255, 255, 0.28);
   --code-bg: #22262f;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 12px 32px -8px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
@@ -90,15 +114,19 @@ body {
   min-height: 3rem;
   padding: 0.375rem 0.75rem 0.375rem 1rem;
   background: var(--bg-header);
-  /* Translucent chrome over the app surface; the solid declaration above is
-     the fallback for browsers without color-mix/backdrop-filter. */
-  background: color-mix(in srgb, var(--bg-header) 84%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  /* Hairline only — no shadow stacked on the border. */
-  border-bottom: 1px solid var(--border-light);
-  position: sticky;
+  /* Frosted glass over the panes below: the header is fixed (out of flow),
+     so editor/preview content scrolls underneath and blurs behind it.
+     Panes offset their top padding by --header-overlay. The solid
+     declaration above is the fallback without backdrop-filter support. */
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 100;
   flex-shrink: 0;
   user-select: none;
@@ -112,7 +140,11 @@ body {
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 7px;
-  background: var(--accent);
+  background: var(--accent-glass);
+  border: 1px solid var(--accent-glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px var(--accent-glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: #fff;
   font-size: 0.75rem;
   font-weight: 700;
@@ -140,8 +172,11 @@ body {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   color: var(--text-secondary);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-light);
+  background: var(--glass-btn-bg);
+  border: 1px solid var(--glass-btn-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   padding: 0.25rem 0.625rem;
   border-radius: 999px;
   max-width: 220px;
@@ -195,8 +230,9 @@ body {
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
-  /* Paint-only properties: `all` would animate layout props too. */
-  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+  /* Paint-only properties plus transform (hover lift / press): `all` would
+     animate layout props too. */
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition), transform var(--transition), box-shadow var(--transition), filter var(--transition);
   font-family: inherit;
 }
 
@@ -205,8 +241,13 @@ body {
   color: var(--text-primary);
 }
 
+/* Gentle lift on hover, subtle inward press on active (glass controls). */
+.btn:not(:disabled):hover {
+  transform: translateY(-0.5px);
+}
+
 .btn:active {
-  transform: scale(0.97);
+  transform: translateY(0) scale(0.97);
 }
 
 .btn:focus-visible,
@@ -237,12 +278,15 @@ body {
   color: var(--text-secondary);
 }
 
-/* View modes + zoom as one segmented pill instead of outlined loose buttons. */
+/* View modes + zoom as one frosted-glass segmented pill. */
 .segmented {
   align-items: center;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-light);
+  background: var(--glass-btn-bg);
+  border: 1px solid var(--glass-btn-border);
   border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-sm);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   padding: 2px;
   gap: 2px;
   flex-shrink: 0;
@@ -253,21 +297,21 @@ body {
 }
 
 .segmented .btn-view:hover {
-  background: var(--bg-tertiary);
+  background: var(--glass-btn-hover);
   color: var(--text-primary);
 }
 
 .segmented .btn-view.active {
-  background: var(--bg-primary);
+  background: var(--glass-active-bg);
   color: var(--accent);
-  border-color: var(--border-color);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--glass-btn-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-sm);
 }
 
 .segment-separator {
   width: 1px;
   height: 1.25rem;
-  background: var(--border-color);
+  background: var(--glass-btn-border);
   margin: 0 2px;
   flex-shrink: 0;
 }
@@ -323,7 +367,11 @@ body {
 }
 
 .btn-toolbar:hover {
-  background: var(--bg-tertiary);
+  background: var(--glass-btn-hover);
+  border-color: var(--glass-btn-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-sm);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--accent);
 }
 
@@ -335,26 +383,41 @@ body {
   flex-shrink: 0;
 }
 
+/* Frosted-glass ghost buttons (Open, Share, theme, gear). */
 .btn-file {
-  border-color: var(--border-color);
+  background: var(--glass-btn-bg);
+  border-color: var(--glass-btn-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-sm);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .btn-file:hover {
-  border-color: var(--accent);
+  background: var(--glass-btn-hover);
+  border-color: var(--glass-btn-border);
   color: var(--accent);
-  background: transparent;
 }
 
+/* Primary action: tinted translucent accent glass with a glowing edge,
+   not a flat solid fill. */
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-glass);
+  border-color: var(--accent-glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 4px 16px -4px var(--accent-glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: #fff;
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-glass);
+  border-color: var(--accent-glass-border);
+  filter: brightness(1.1);
   color: #fff;
+}
+
+.btn-primary:active {
+  filter: brightness(0.98);
 }
 
 /* Settings menu (gear): right-aligned panel; flyouts open leftward so
@@ -684,7 +747,7 @@ body {
 .snap-hint {
   position: absolute;
   left: 50%;
-  top: 1rem;
+  top: calc(1rem + var(--header-overlay));
   transform: translateX(-50%);
   padding: 0.375rem 0.75rem;
   font-size: 0.8125rem;
@@ -714,8 +777,9 @@ body {
   flex: 1;
   width: 100%;
   /* Generous inset so lines breathe, capped so the measure stays readable
-     on very wide splits. */
-  padding: 1.75rem clamp(1.25rem, 4vw, 3.5rem) 2rem;
+     on very wide splits. Top also clears the fixed glass header, so text
+     starts below it at scroll-top and passes underneath when scrolling. */
+  padding: calc(1.75rem + var(--header-overlay)) clamp(1.25rem, 4vw, 3.5rem) 2rem;
   font-family: var(--font-mono);
   font-size: 0.9375rem;
   line-height: 1.8;
@@ -746,7 +810,8 @@ body {
 }
 
 .preview {
-  padding: 2.25rem 2.5rem 3rem;
+  /* Top padding also clears the fixed glass header (see .editor). */
+  padding: calc(2.25rem + var(--header-overlay)) 2.5rem 3rem;
   max-width: 880px;
   margin: 0 auto;
   min-height: 100%;
@@ -986,7 +1051,6 @@ body {
 .preview .math-display {
   display: block;
   text-align: center;
-  font-size: 1.05em;
   /* Set live by Settings > Math > Display math spacing. The fallback matches
      the app's normal paragraph rhythm (1rem). */
   margin: var(--math-display-gap, 1rem) 0;
@@ -1008,7 +1072,8 @@ body {
    go below — e.g. at 0 the equation would still sit 1.25rem away from a
    preceding code block. Zero the adjacent margin-top/bottom instead and
    let the slider alone decide. */
-.preview > *:has(+ p > .math-display) {
+.preview > *:has(+ p > .math-display),
+.preview :is(p, h1, h2, h3, h4, h5, h6):has(+ p > .math-display) {
   margin-bottom: 0;
 }
 
@@ -1017,11 +1082,12 @@ body {
    reappear below it. Zero that too, only in the before-equation case.
    (Scoped to li: a generic :last-child would also hit the math span
    itself when one equation paragraph follows another.) */
-.preview > :is(ul, ol):has(+ p > .math-display) > li:last-child {
+.preview > :is(ul, ol):has(+ p > .math-display) > li:last-child,
+.preview > :is(ul, ol):has(+ p > .math-display) > li:last-child > p:last-child {
   margin-bottom: 0;
 }
 
-.preview > p:has(> .math-display) + * {
+.preview p:has(> .math-display) + * {
   margin-top: 0;
 }
 
@@ -1122,7 +1188,14 @@ body {
 }
 
 @media (max-width: 768px) {
+  :root {
+    /* Header wraps to two rows in flow here; its height is content-driven,
+       so no fixed-overlay offset — panes start below it naturally. */
+    --header-overlay: 0rem;
+  }
+
   .app-header {
+    position: sticky;
     flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
