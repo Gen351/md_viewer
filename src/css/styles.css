@@ -1001,10 +1001,28 @@ body {
   margin: 0;
 }
 
-/* Make the slider's minimum a true zero: without this, the block before an
-   equation would still contribute its normal paragraph/heading margin. */
-.preview :is(p, h1, h2, h3, h4, h5, h6):has(+ p > .math-display) {
+/* Make the slider's value the exact gap on BOTH sides of an equation.
+   Adjacent margins collapse with the equation's own margin and the larger
+   one wins, so without this the neighboring block's margin (paragraph,
+   heading, list, quote, code, table…) would set a floor the slider can't
+   go below — e.g. at 0 the equation would still sit 1.25rem away from a
+   preceding code block. Zero the adjacent margin-top/bottom instead and
+   let the slider alone decide. */
+.preview > *:has(+ p > .math-display) {
   margin-bottom: 0;
+}
+
+/* A preceding list's last item has no padding/border blocking margin
+   collapse, so its margin-bottom can collapse through the <ul>/<ol> and
+   reappear below it. Zero that too, only in the before-equation case.
+   (Scoped to li: a generic :last-child would also hit the math span
+   itself when one equation paragraph follows another.) */
+.preview > :is(ul, ol):has(+ p > .math-display) > li:last-child {
+  margin-bottom: 0;
+}
+
+.preview > p:has(> .math-display) + * {
+  margin-top: 0;
 }
 
 .preview mjx-container[jax="CHTML"] {
