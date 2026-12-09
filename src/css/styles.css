@@ -1055,11 +1055,11 @@ body {
 .preview .math-display {
   display: block;
   text-align: center;
-  /* Fixed size/color regardless of enclosing block: display math inside a
-     heading inherits that heading's font-size (h3 huge, h6 tiny) and, for
-     h6, its muted text color via currentColor. rem + --text-primary makes
-     every display equation match body equations exactly. */
-  font-size: 1rem;
+  /* Size intentionally inherits the enclosing block (an equation in an h6
+     is smaller than one in an h3 — that's the heading hierarchy working).
+     Color is normalized instead: h6's muted text color would otherwise
+     wash the equation out via currentColor, making it look like a
+     different/greyer font than equations elsewhere. */
   color: var(--text-primary);
   /* Set live by Settings > Math > Display math spacing. The fallback matches
      the app's normal paragraph rhythm (1rem). */
