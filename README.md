@@ -9,12 +9,12 @@ The app is structured as a **single IIFE** (`src/js/app.js`) that encapsulates a
 ```
 User Input (keyboard/toolbar) → State Update → Debounce (100ms) → Render → Preview
                                                                               ↓
-                                                                    localStorage persistence
+                                                        per-tab session persistence
 ```
 
 ### Initialization Sequence
 1. `cacheElements()` — grabs all DOM references by ID
-2. `loadState()` — restores theme, view mode, Markdown mode, content, filename from `localStorage`
+2. `loadState()` — restores preferences (theme, Markdown mode, math, code theme, zoom) from `localStorage`, and this tab's document (content, filename, view mode, split) from its per-tab `sessionStorage` (see [Per-Tab State](docs/PER_TAB_STATE.md)); a one-time migration adopts any legacy `localStorage` document into the first tab that loads
 3. `applyTheme()` — sets `data-theme` attribute on `<html>`
 4. `applyViewMode()` — toggles `.hidden` class on panes
 5. `applyMathSpacing()` — restores the display-math spacing slider/`--math-display-gap`
@@ -42,15 +42,20 @@ All app state lives in a single `state` object:
 | `codeTheme` | `string` | `'auto'`, `'github'`, `'github-dark'`, `'monokai'`, `'dracula'`, or `'nord'` |
 | `zoom` | `number` | Shared content zoom, `0.5`–`2.0` (default `1`) |
 
-### localStorage Keys
+### Storage Keys
 
-| Key | Stores |
+Document state is **per-tab** (`sessionStorage` — each tab keeps its own file, view mode, and split, so tabs can't overwrite each other's documents; see [Per-Tab State](docs/PER_TAB_STATE.md)). Preferences are shared across tabs (`localStorage`).
+
+| Key (`sessionStorage`, per-tab) | Stores |
+|-----|--------|
+| `md-editor-view-mode` | This tab's view mode (`'focus'` / `'split'` / `'view-only'`) |
+| `md-editor-split` | This tab's editor pane fraction for split mode |
+| `md-editor-content` | This tab's editor content (auto-saved on commit, throttled) |
+| `md-editor-filename` | This tab's opened/saved filename |
+
+| Key (`localStorage`, shared) | Stores |
 |-----|--------|
 | `md-editor-theme` | Current theme (`'light'` / `'dark'`) |
-| `md-editor-view-mode` | Current view mode (`'focus'` / `'split'` / `'view-only'`) |
-| `md-editor-split` | Editor pane fraction for split mode |
-| `md-editor-content` | Editor content (auto-saved on every render) |
-| `md-editor-filename` | Last opened filename |
 | `md-editor-math-mode` | Selected math rendering mode |
 | `md-editor-math-spacing` | Display-equation spacing in rem (`0`–`3`, default `1`) |
 | `md-editor-markdown-mode` | Markdown flavor (`'site'` or `'standard'`) |
@@ -115,7 +120,7 @@ Three mutually exclusive modes controlled by CSS class toggling:
 | **Focus** | Visible | Hidden | Preview gets `.hidden` → `flex: 0 0 0; opacity: 0; pointer-events: none` |
 | **View-Only** | Hidden | Visible | Editor gets `.hidden` → same collapse behavior |
 
-Mode is persisted in `localStorage` and restored on load. `Escape` key resets to Split.
+Mode is persisted per-tab (`sessionStorage`) and restored on load/reload of that tab. `Escape` key resets to Split.
 
 ### Content Zoom
 
@@ -175,7 +180,7 @@ Shortcut handlers call `e.preventDefault()` to suppress default browser behavior
 1. Checks for `window.showOpenFilePicker` support
 2. If available: opens native file picker, reads file via `handle.getFile()` → `file.text()`, stores `fileHandle` for future saves
 3. If unavailable: falls back to hidden `<input type="file">` + `FileReader`
-4. On success: updates editor content, filename, state, preview, and localStorage
+4. On success: updates editor content, filename, state, preview, and this tab's session store
 
 **Save** (`saveFile`):
 1. Checks for `window.showSaveFilePicker` support
@@ -203,7 +208,7 @@ Shortcut handlers call `e.preventDefault()` to suppress default browser behavior
 
 **Link import** (`loadState`, on load):
 1. Checks whether the URL hash carries `z` (compressed, versioned) or `content` / `filename` params (`URLSearchParams` decodes exactly once — a second `decodeURIComponent` would break legacy content containing literal `%`)
-2. If found: imports content + filename into state, opens **view-only** mode (the recipient sees a rendered copy first and can switch to Split/Focus to edit), persists to `localStorage`, and strips the hash with `history.replaceState` so refreshing the page does not overwrite later edits
+2. If found: imports content + filename into state, opens **view-only** mode (the recipient sees a rendered copy first and can switch to Split/Focus to edit), persists to this tab's `sessionStorage` only (other tabs are untouched), and strips the hash with `history.replaceState` so refreshing the page does not overwrite later edits
 3. If a compressed link is corrupted, truncated, or unsupported, a modal is shown and the existing local document is left unchanged
 4. Legacy `#content=` links still load unchanged. This is also the cross-origin hand-off used by other apps to send text in.
 
@@ -296,7 +301,7 @@ TIER 1 — sync commit (every keystroke):
   restoreMathPlaceholders() + addCopyButtons() — cheap DOM
   (cache hits inject finished formulas synchronously)
     ↓
-  scheduleSave() — throttled localStorage persistence (1.5s trailing)
+  scheduleSave() — throttled per-tab session persistence (1.5s trailing)
     ↓
 TIER 2 — async enhance (trailing 250ms after typing pauses):
   highlight code blocks in chunks (6 per chunk, yields between;
@@ -415,6 +420,7 @@ md_viewer/
 ├── docs/
 │   ├── DEVELOPMENT_PLAN.md # Phased build plan (completed)
 │   ├── IMPROVEMENT_SUGGESTIONS.md # Prioritized UI/use-case suggestions (not yet implemented)
+│   ├── PER_TAB_STATE.md # Per-tab document state design (sessionStorage vs shared prefs)
 │   └── MARKDOWN_VIEWER_EDITOR.md  # Initial design brief
 ├── README.md               # This file
 └── AGENTS.md               # AI agent instructions and project conventions
@@ -455,7 +461,7 @@ md_viewer/
 4. After 100ms debounce → `requestAnimationFrame(renderPreview)`
 5. `renderPreview()` commits synchronously: reads textarea value, extracts math in site mode (fast-pathed; skipped in Standard mode), parses Markdown via `mdParser` or `standardParser`, sanitizes, updates preview DOM (scroll preserved), restores math placeholders, adds copy buttons
 6. Post-render: all external `<a>` links get `target="_blank" rel="noopener noreferrer"` injected
-7. `scheduleSave()` persists content to `localStorage` (throttled: 1.5s trailing write, flushed on tab hide/close)
+7. `scheduleSave()` persists content + filename to this tab's `sessionStorage` (throttled: 1.5s trailing write, flushed on tab hide/close) — never to shared storage, so concurrent tabs edit independent documents
 8. 250ms after the last commit → `runEnhance()`: chunked code highlighting, then MathJax typesetting of live spans only (both generation-guarded)
 
 ---

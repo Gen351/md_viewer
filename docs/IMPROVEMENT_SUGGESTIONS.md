@@ -20,8 +20,8 @@ Effort key: S = <~30 lines, M = a small feature, L = new subsystem.
 
 3. **Unsaved-changes dot in the tab title** (S).
    `filename.md • MdViewer` when there are edits since the last save/open,
-   plain `filename.md` right after saving. The app autosaves to
-   `localStorage`, so the dot really means "not yet written to its file" —
+   plain `filename.md` right after saving. The app autosaves to per-tab
+   session storage, so the dot really means "not yet written to its file" —
    label it that way in the tooltip. Pairs with the filename tab title.
 
 4. **Status bar at the bottom** (S).

@@ -14,6 +14,68 @@
     SPLIT: 'md-editor-split'
   };
 
+  // Document state (content, filename, view mode, split) is PER-TAB, kept in
+  // sessionStorage. localStorage is shared by every tab of the origin, so
+  // storing the document there let one tab's autosave overwrite another
+  // tab's file — and reloading a tab restored whichever tab saved last.
+  // sessionStorage is scoped to one tab (survives reload in that tab), so
+  // each tab edits its own document and its own filename. Preferences
+  // (theme, math mode/spacing, markdown mode, code theme, zoom) stay in
+  // localStorage and remain shared across tabs. See docs/PER_TAB_STATE.md.
+  const sessionStore = (() => {
+    try {
+      const store = window.sessionStorage;
+      store.setItem('__md_probe__', '1');
+      store.removeItem('__md_probe__');
+      return store;
+    } catch (_) {
+      return null; // blocked/full storage: fall back to memory (still per-tab)
+    }
+  })();
+  const memoryStore = new Map();
+  let docStoreWarned = false;
+
+  function docGet(key) {
+    // Memory is only written when sessionStorage refused a value, so it
+    // holds the newest copy whenever it has the key at all.
+    if (memoryStore.has(key)) return memoryStore.get(key);
+    if (sessionStore) {
+      try { return sessionStore.getItem(key); } catch (_) { /* fall through */ }
+    }
+    return null;
+  }
+
+  function docSet(key, value) {
+    if (sessionStore) {
+      try {
+        sessionStore.setItem(key, value);
+        return;
+      } catch (_) {
+        if (!docStoreWarned) {
+          docStoreWarned = true;
+          console.warn('Per-tab storage unavailable or full; this tab keeps its document in memory only (reload will lose it).');
+        }
+      }
+    }
+    memoryStore.set(key, value);
+  }
+
+  // One-time upgrade path: versions before per-tab state kept the document
+  // in localStorage. If this tab has no session document yet, adopt the
+  // legacy one into this tab's session store, then delete the shared keys
+  // so no other (new or reloaded) tab can adopt or be clobbered by it.
+  function migrateLegacyDocumentState() {
+    if (docGet(STORAGE_KEYS.CONTENT) !== null) return;
+    const docKeys = [STORAGE_KEYS.CONTENT, STORAGE_KEYS.FILENAME,
+      STORAGE_KEYS.VIEW_MODE, STORAGE_KEYS.SPLIT];
+    const legacy = docKeys
+      .map(key => [key, localStorage.getItem(key)])
+      .filter(([, value]) => value !== null);
+    if (!legacy.length) return;
+    legacy.forEach(([key, value]) => docSet(key, value));
+    legacy.forEach(([key]) => localStorage.removeItem(key));
+  }
+
   const VIEW_MODES = {
     FOCUS: 'focus',
     SPLIT: 'split',
@@ -182,7 +244,7 @@
   let codeCache = new Map();
 
   // Throttled persistence: renderPreview schedules a save instead of
-  // writing localStorage on every keystroke-commit.
+  // writing the document to storage on every keystroke-commit.
   let saveTimer = null;
 
   // Render generations: every sync commit bumps renderGen; async enhance
@@ -300,8 +362,9 @@
   }
 
   async function loadState() {
+    migrateLegacyDocumentState();
     state.theme = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
-    state.viewMode = localStorage.getItem(STORAGE_KEYS.VIEW_MODE) || VIEW_MODES.SPLIT;
+    state.viewMode = docGet(STORAGE_KEYS.VIEW_MODE) || VIEW_MODES.SPLIT;
     state.mathMode = localStorage.getItem(STORAGE_KEYS.MATH_MODE) || MATH_MODES.DISPLAY;
     if (!Object.values(MATH_MODES).includes(state.mathMode)) {
       state.mathMode = MATH_MODES.DISPLAY;
@@ -318,7 +381,7 @@
     state.zoom = Number.isFinite(savedZoom)
       ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, savedZoom))
       : ZOOM_DEFAULT;
-    const savedSplit = parseFloat(localStorage.getItem(STORAGE_KEYS.SPLIT));
+    const savedSplit = parseFloat(docGet(STORAGE_KEYS.SPLIT));
     state.split = Number.isFinite(savedSplit)
       ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, savedSplit))
       : SPLIT_DEFAULT;
@@ -366,14 +429,16 @@
       // readable copy first and can switch to Split/Focus to edit.
       // applyViewMode() (called after loadState in init) persists this.
       state.viewMode = VIEW_MODES.VIEW_ONLY;
-      // Persist the imported content to local storage
-      localStorage.setItem(STORAGE_KEYS.CONTENT, state.content);
-      localStorage.setItem(STORAGE_KEYS.FILENAME, state.filename);
+      // Persist the imported content to THIS tab's session store only, so
+      // receiving a share link in one tab never touches another tab's file.
+      docSet(STORAGE_KEYS.CONTENT, state.content);
+      docSet(STORAGE_KEYS.FILENAME, state.filename);
       // Clean up the hash in the browser address bar
       history.replaceState(null, document.title, window.location.pathname + window.location.search);
     } else {
-      state.content = localStorage.getItem(STORAGE_KEYS.CONTENT) || '';
-      state.filename = localStorage.getItem(STORAGE_KEYS.FILENAME) || '';
+      // This tab's own document (sessionStorage) — never another tab's.
+      state.content = docGet(STORAGE_KEYS.CONTENT) || '';
+      state.filename = docGet(STORAGE_KEYS.FILENAME) || '';
     }
 
     elements.editor.value = state.content;
@@ -386,15 +451,16 @@
   }
 
   function saveState() {
-    localStorage.setItem(STORAGE_KEYS.CONTENT, state.content);
+    docSet(STORAGE_KEYS.CONTENT, state.content);
     if (state.filename) {
-      localStorage.setItem(STORAGE_KEYS.FILENAME, state.filename);
+      docSet(STORAGE_KEYS.FILENAME, state.filename);
     }
   }
 
   // Throttled persistence: commits schedule a save instead of writing the
-  // whole document to localStorage on every keystroke. Explicit flows
-  // (file open) still call saveState() directly.
+  // whole document to storage on every keystroke. Explicit flows
+  // (file open) still call saveState() directly. Writes go to this tab's
+  // session store (see docSet), so tabs never overwrite each other.
   function scheduleSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -468,7 +534,7 @@
     }
 
     updateViewButtons();
-    localStorage.setItem(STORAGE_KEYS.VIEW_MODE, state.viewMode);
+    docSet(STORAGE_KEYS.VIEW_MODE, state.viewMode);
     applyDivider();
   }
 
@@ -539,7 +605,7 @@
     editorPane.style.flex = `0 0 ${pct}%`;
     previewPane.style.flex = '';
     if (paneDivider) paneDivider.setAttribute('aria-valuenow', String(Math.round(pct)));
-    localStorage.setItem(STORAGE_KEYS.SPLIT, String(state.split));
+    docSet(STORAGE_KEYS.SPLIT, String(state.split));
   }
 
   function setSplit(fraction) {
