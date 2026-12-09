@@ -1052,6 +1052,19 @@ body {
 /* LaTeX math (MathJax). Display math uses a block span instead of a div
    so it stays valid inside <p> elements. CHTML inherits the theme's text
    color via currentColor. */
+.preview .math {
+  /* MathJax glyphs are real text, so they inherit text properties from
+     their container — inside an h6 that meant uppercase transforms
+     (o→O, h→H), semibold weight, and added tracking, making the same
+     equation render in a visibly different "font" than in an h3 or the
+     body. Normalize so math typography is identical in every context;
+     MathJax's own italic/bold symbol classes still apply on top. */
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  font-style: normal;
+}
+
 .preview .math-display {
   display: block;
   text-align: center;
