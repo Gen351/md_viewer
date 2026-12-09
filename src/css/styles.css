@@ -14,7 +14,10 @@
   /* Restrained indigo accent (Linear-style). */
   --accent: #5e6ad2;
   --accent-hover: #4f5cc4;
-  --accent-light: #eef0fb;
+  /* Selection highlight: full-strength accent so highlighted text pops
+     (the previous pale tint was too faint). Foreground flips per theme. */
+  --selection-bg: var(--accent);
+  --selection-fg: #fff;
   /* Frosted-glass chrome (header + header controls only; panes stay solid) */
   --glass-bg: rgba(255, 255, 255, 0.65);
   --glass-border: rgba(255, 255, 255, 0.35);
@@ -58,7 +61,7 @@
   --border-light: #242832;
   --accent: #7c86e3;
   --accent-hover: #8f97ec;
-  --accent-light: #23283d;
+  --selection-fg: #15171c;
   --glass-bg: rgba(15, 23, 42, 0.65);
   --glass-border: rgba(255, 255, 255, 0.1);
   --glass-highlight: rgba(255, 255, 255, 0.12);
@@ -92,7 +95,8 @@ html, body {
 }
 
 ::selection {
-  background: var(--accent-light);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
 }
 
 /* Full-viewport flex column: the header takes its natural height and the
@@ -1051,6 +1055,12 @@ body {
 .preview .math-display {
   display: block;
   text-align: center;
+  /* Fixed size/color regardless of enclosing block: display math inside a
+     heading inherits that heading's font-size (h3 huge, h6 tiny) and, for
+     h6, its muted text color via currentColor. rem + --text-primary makes
+     every display equation match body equations exactly. */
+  font-size: 1rem;
+  color: var(--text-primary);
   /* Set live by Settings > Math > Display math spacing. The fallback matches
      the app's normal paragraph rhythm (1rem). */
   margin: var(--math-display-gap, 1rem) 0;

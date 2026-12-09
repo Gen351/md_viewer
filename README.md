@@ -343,7 +343,7 @@ Scrollbars follow the theme too: `color-scheme` switches with the theme (plus `s
 | `--border-light` | `#eceef2` | `#242832` | Hairlines (header, h1 rule, code borders) |
 | `--accent` | `#5e6ad2` | `#7c86e3` | Active buttons, links, Save button |
 | `--accent-hover` | `#4f5cc4` | `#8f97ec` | Button hover state |
-| `--accent-light` | `#eef0fb` | `#23283d` | Text selection background |
+| `--selection-bg` / `--selection-fg` | `var(--accent)` / `#fff` | `var(--accent)` / `#15171c` | Text selection highlight (full-strength accent) |
 | `--glass-bg` | `rgba(255,255,255,0.65)` | `rgba(15,23,42,0.65)` | Frosted-glass header surface (fixed, `blur(12px) saturate(180%)`) |
 | `--glass-border` | `rgba(255,255,255,0.35)` | `rgba(255,255,255,0.1)` | Header hairline border |
 | `--glass-highlight` | `rgba(255,255,255,0.5)` | `rgba(255,255,255,0.12)` | Inner top-edge highlight on glass surfaces/controls |
