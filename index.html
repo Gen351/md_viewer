@@ -92,10 +92,23 @@
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M12 15H4a1 1 0 01-1-1V2a1 1 0 011-1h7l4 4v9a1 1 0 01-1 1zM5 1h5v4h4M4 12h8v2H4z"/></svg>
         <span class="btn-label">Save</span>
       </button>
-      <button class="btn btn-action btn-file" id="btnShare" aria-label="Share file" title="Copy a shareable link">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="3" r="2" fill="currentColor" stroke="none"/><circle cx="4" cy="8" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="13" r="2" fill="currentColor" stroke="none"/><path d="M5.8 7.1l4.4-2.6M5.8 8.9l4.4 2.6"/></svg>
-        <span class="btn-label">Share</span>
-      </button>
+      <div class="menu-wrapper share-wrapper">
+        <button class="btn btn-action btn-file" id="btnShare" aria-label="Share" title="Share: copy a link or show a QR code" aria-haspopup="menu" aria-expanded="false" aria-controls="shareMenu">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="3" r="2" fill="currentColor" stroke="none"/><circle cx="4" cy="8" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="13" r="2" fill="currentColor" stroke="none"/><path d="M5.8 7.1l4.4-2.6M5.8 8.9l4.4 2.6"/></svg>
+          <span class="btn-label">Share</span>
+          <svg class="btn-label share-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="menu hidden" id="shareMenu" role="menu" aria-label="Share options">
+          <button class="menu-item" id="btnShareCopy" role="menuitem" aria-label="Copy share link" title="Copy a shareable link to the clipboard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Copy link
+          </button>
+          <button class="menu-item" id="btnShareQr" role="menuitem" aria-label="Show QR code" title="Show a scannable QR code of the share link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path fill="currentColor" stroke="none" d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+            QR code
+          </button>
+        </div>
+      </div>
       <button class="btn btn-icon btn-file btn-theme" id="btnTheme" aria-label="Toggle theme" title="Toggle dark/light mode (Ctrl+D)">
         <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
         <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
@@ -166,7 +179,12 @@
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
       <h2 class="modal-title" id="shareModalTitle"></h2>
       <p class="modal-message" id="shareModalMessage"></p>
-      <button class="btn btn-file modal-close" id="shareModalClose">Close</button>
+      <div class="qr-code hidden" id="qrCode"></div>
+      <p class="qr-link hidden" id="qrLink"></p>
+      <div class="modal-actions">
+        <button class="btn btn-file hidden" id="qrCopyBtn">Copy link</button>
+        <button class="btn btn-file modal-close" id="shareModalClose">Close</button>
+      </div>
     </div>
   </div>
 

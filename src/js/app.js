@@ -160,6 +160,16 @@
   const SHARE_COMPRESSED_MAX = 30000;        // max base64url payload accepted
   const SHARE_DECOMPRESSED_MAX = 5 * 1024 * 1024; // 5 MB output ceiling
 
+  // QR capacity ceiling. A share link is pure ASCII (compressed base64url
+  // payload + percent-encoded filename + page URL), so QR byte mode (8-bit)
+  // is what applies: Version 40 (the largest QR version, 177x177 modules)
+  // holds 2953 bytes at error-correction level L and 2331 at M (Q/H hold
+  // 1663/1273). The 15000-char link cap above is therefore far beyond any
+  // QR code — QR is only offered when the final link fits, preferring M
+  // and falling back to the denser L rather than failing outright.
+  const QR_BYTE_CAPACITY = { L: 2953, M: 2331 };
+  const QR_LIB_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
+
   const state = {
     viewMode: VIEW_MODES.SPLIT,
     theme: 'light',
@@ -197,6 +207,9 @@
     btnOpen: null,
     btnSave: null,
     btnShare: null,
+    btnShareCopy: null,
+    btnShareQr: null,
+    shareMenu: null,
     btnTheme: null,
     fileInput: null,
     filenameDisplay: null,
@@ -204,6 +217,9 @@
     shareModalTitle: null,
     shareModalMessage: null,
     shareModalClose: null,
+    qrCode: null,
+    qrLink: null,
+    qrCopyBtn: null,
     mathjaxScript: null,
     menuBtn: null,
     settingsMenu: null,
@@ -340,6 +356,9 @@
     elements.btnOpen = document.getElementById('btnOpen');
     elements.btnSave = document.getElementById('btnSave');
     elements.btnShare = document.getElementById('btnShare');
+    elements.btnShareCopy = document.getElementById('btnShareCopy');
+    elements.btnShareQr = document.getElementById('btnShareQr');
+    elements.shareMenu = document.getElementById('shareMenu');
     elements.btnTheme = document.getElementById('btnTheme');
     elements.fileInput = document.getElementById('fileInput');
     elements.filenameDisplay = document.getElementById('filenameDisplay');
@@ -347,6 +366,9 @@
     elements.shareModalTitle = document.getElementById('shareModalTitle');
     elements.shareModalMessage = document.getElementById('shareModalMessage');
     elements.shareModalClose = document.getElementById('shareModalClose');
+    elements.qrCode = document.getElementById('qrCode');
+    elements.qrLink = document.getElementById('qrLink');
+    elements.qrCopyBtn = document.getElementById('qrCopyBtn');
     elements.mathjaxScript = document.getElementById('mathjaxScript');
     elements.menuBtn = document.getElementById('menuBtn');
     elements.settingsMenu = document.getElementById('settingsMenu');
@@ -884,6 +906,7 @@
   }
 
   function openMenu() {
+    closeShareMenu();
     elements.settingsMenu.classList.remove('hidden');
     elements.menuBtn.setAttribute('aria-expanded', 'true');
   }
@@ -923,9 +946,12 @@
   }
 
   function handleOutsideMenu(e) {
-    if (!isMenuOpen()) return;
+    // Both the settings gear and the Share dropdown live in .menu-wrapper:
+    // a press inside either wrapper leaves both alone (their toggle buttons
+    // handle open/close); a press anywhere else closes whichever is open.
     if (e.target.closest && e.target.closest('.menu-wrapper')) return;
     closeMenu();
+    closeShareMenu();
   }
 
   function handleMenuKeys(e) {
@@ -933,7 +959,8 @@
     // from the keyboard instead of moving menu focus.
     if (e.target instanceof HTMLInputElement) return;
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    const items = Array.from(elements.settingsMenu.querySelectorAll('button'))
+    const menu = e.currentTarget || elements.settingsMenu;
+    const items = Array.from(menu.querySelectorAll('button'))
       .filter(b => !b.disabled && b.offsetParent !== null);
     if (!items.length) return;
     e.preventDefault();
@@ -1618,8 +1645,39 @@
   function openShareModal(title, message) {
     elements.shareModalTitle.textContent = title;
     elements.shareModalMessage.textContent = message;
+    // Plain feedback modal: make sure no QR view from a previous open shows.
+    [elements.qrCode, elements.qrLink, elements.qrCopyBtn].forEach(el => {
+      if (el) el.classList.add('hidden');
+    });
     elements.shareModal.classList.remove('hidden');
     elements.shareModalClose.focus();
+  }
+
+  // Share dropdown (mirrors the settings gear menu): choosing "Copy link"
+  // runs the existing shareFile flow; "QR code" generates a scannable code.
+  function isShareMenuOpen() {
+    return !!elements.shareMenu && !elements.shareMenu.classList.contains('hidden');
+  }
+
+  function openShareMenu() {
+    closeMenu();
+    elements.shareMenu.classList.remove('hidden');
+    elements.btnShare.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeShareMenu(refocus) {
+    if (!isShareMenuOpen()) return;
+    elements.shareMenu.classList.add('hidden');
+    elements.btnShare.setAttribute('aria-expanded', 'false');
+    if (refocus && elements.btnShare) elements.btnShare.focus();
+  }
+
+  function toggleShareMenu() {
+    if (isShareMenuOpen()) {
+      closeShareMenu();
+    } else {
+      openShareMenu();
+    }
   }
 
   function closeShareModal() {
@@ -1629,6 +1687,7 @@
 
   async function shareFile() {
     closeMenu();
+    closeShareMenu();
     const content = elements.editor.value;
     if (!content.trim()) {
       openShareModal('Nothing to share', 'The editor is empty. Write something first, then share it.');
@@ -1671,6 +1730,121 @@
     const original = btn.innerHTML;
     btn.innerHTML = 'Copied!';
     setTimeout(() => { btn.innerHTML = original; }, 1500);
+  }
+
+  // QR sharing. The generator library (qrcode-generator, MIT) is loaded
+  // lazily on first QR use so normal app loads pay nothing for it. It
+  // exposes a global `qrcode(typeNumber, errorLevel)`; typeNumber 0 picks
+  // the smallest version that fits, up to Version 40.
+  let qrLibPromise = null;
+  let currentQrLink = '';
+
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve();
+    if (qrLibPromise) return qrLibPromise;
+    qrLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = QR_LIB_URL;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        qrLibPromise = null;
+        reject(new Error('QR library failed to load'));
+      };
+      document.head.appendChild(script);
+    });
+    return qrLibPromise;
+  }
+
+  function qrByteLength(text) {
+    return new TextEncoder().encode(text).length;
+  }
+
+  // Builds the QR SVG for a link, preferring medium error correction and
+  // falling back to low (denser, less forgiving to scan) when only low
+  // fits. Returns null when even Version 40-L cannot hold the link.
+  function buildQrSvg(link) {
+    const bytes = qrByteLength(link);
+    let level = 'M';
+    if (bytes > QR_BYTE_CAPACITY.M) {
+      if (bytes <= QR_BYTE_CAPACITY.L) {
+        level = 'L';
+      } else {
+        return null;
+      }
+    }
+    const qr = window.qrcode(0, level);
+    qr.addData(link);
+    qr.make();
+    return { svg: qr.createSvgTag(2, 8), level, bytes };
+  }
+
+  function openQrModal(link, built) {
+    currentQrLink = link;
+    elements.shareModalTitle.textContent = 'Scan to open';
+    elements.shareModalMessage.textContent = built.level === 'L'
+      ? 'This is a dense, low error-correction code — scan it in good light, close up. Point your phone camera at it to open this document.'
+      : 'Point your phone camera at the code to open this document.';
+    // Library-generated SVG from our own link string (no user markup).
+    elements.qrCode.innerHTML = built.svg;
+    elements.qrCode.classList.remove('hidden');
+    elements.qrLink.textContent = link;
+    elements.qrLink.classList.remove('hidden');
+    elements.qrCopyBtn.classList.remove('hidden');
+    elements.qrCopyBtn.textContent = 'Copy link';
+    elements.shareModal.classList.remove('hidden');
+    elements.shareModalClose.focus();
+  }
+
+  async function shareAsQr() {
+    closeMenu();
+    closeShareMenu();
+    const content = elements.editor.value;
+    if (!content.trim()) {
+      openShareModal('Nothing to share', 'The editor is empty. Write something first, then share it.');
+      return;
+    }
+
+    const filename = state.filename || 'untitled.md';
+    let link;
+    try {
+      link = await buildShareLink(content, filename);
+    } catch (e) {
+      console.error('Failed to build share link:', e);
+      openShareModal('Could not create share link', 'An unexpected error occurred while creating the link. Save the .md file and send it instead.');
+      return;
+    }
+
+    if (link.length > SHARE_URL_MAX_LENGTH) {
+      openShareModal(
+        'File too big to share with a link',
+        'This file would make a ' + link.length.toLocaleString() + '-character link, ' +
+        'but links are limited to ' + SHARE_URL_MAX_LENGTH.toLocaleString() + ' characters (even after compression). ' +
+        'Save it as a .md file and send the file instead.'
+      );
+      return;
+    }
+
+    const bytes = qrByteLength(link);
+    if (bytes > QR_BYTE_CAPACITY.L) {
+      openShareModal(
+        'Link too long for a QR code',
+        'This share link is ' + bytes.toLocaleString() + ' bytes, but a QR code holds at most ' +
+        QR_BYTE_CAPACITY.L.toLocaleString() + ' bytes (largest version, low error correction; ' +
+        QR_BYTE_CAPACITY.M.toLocaleString() + ' at the preferred medium level). ' +
+        'Shorten the document and try again, use Copy link for longer links, or save the .md file and send that instead.'
+      );
+      return;
+    }
+
+    try {
+      await loadQrLib();
+      const built = buildQrSvg(link);
+      if (!built) return; // unreachable given the byte check above; library threw otherwise
+      openQrModal(link, built);
+    } catch (e) {
+      console.error('QR generation failed:', e);
+      openShareModal('Could not create QR code', 'The QR code generator failed to load (it needs a network connection the first time). Use Copy link instead — that works offline.');
+    }
   }
 
   function undo() {
@@ -1762,7 +1936,9 @@
 
     elements.btnOpen.addEventListener('click', openFileWithPicker);
     elements.btnSave.addEventListener('click', saveFile);
-    elements.btnShare.addEventListener('click', shareFile);
+    elements.btnShare.addEventListener('click', toggleShareMenu);
+    elements.btnShareCopy.addEventListener('click', shareFile);
+    elements.btnShareQr.addEventListener('click', shareAsQr);
     elements.fileInput.addEventListener('change', handleFileSelect);
 
     elements.menuBtn.addEventListener('click', toggleMenu);
@@ -1807,6 +1983,7 @@
         : MARKDOWN_MODES.STANDARD);
     });
     elements.settingsMenu.addEventListener('keydown', handleMenuKeys);
+    elements.shareMenu.addEventListener('keydown', handleMenuKeys);
     document.addEventListener('pointerdown', handleOutsideMenu);
     if (elements.hljsScript) {
       elements.hljsScript.addEventListener('load', () => {
@@ -1821,6 +1998,15 @@
       });
     }
 
+    elements.qrCopyBtn.addEventListener('click', async () => {
+      try {
+        await copyText(currentQrLink);
+        elements.qrCopyBtn.textContent = 'Copied!';
+        setTimeout(() => { elements.qrCopyBtn.textContent = 'Copy link'; }, 1500);
+      } catch (e) {
+        console.error('Copy failed:', e);
+      }
+    });
     elements.shareModalClose.addEventListener('click', closeShareModal);
     elements.shareModal.addEventListener('click', (e) => {
       if (e.target === elements.shareModal) closeShareModal();
@@ -1966,6 +2152,11 @@
       if (isShareModalOpen()) {
         e.preventDefault();
         closeShareModal();
+        return;
+      }
+      if (isShareMenuOpen()) {
+        e.preventDefault();
+        closeShareMenu(true);
         return;
       }
       // A mid-drag Escape cancels the drag (restores pre-drag split)

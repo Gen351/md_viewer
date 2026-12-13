@@ -87,7 +87,13 @@ Document state is **per-tab** (`sessionStorage` — each tab keeps its own file,
 | `btnZoomIn` | `<button>` | Zoom content in (disabled at 200%) |
 | `btnOpen` | `<button>` | Open file picker |
 | `btnSave` | `<button>` | Save file |
-| `btnShare` | `<button>` | Copy shareable link |
+| `btnShare` | `<button>` | Share dropdown trigger (Copy link / QR code) |
+| `shareMenu` | `<div>` | Share options menu (`.menu`, gear-menu style) |
+| `btnShareCopy` | `<button>` | Copy share link (existing `shareFile` flow) |
+| `btnShareQr` | `<button>` | Show share link as a QR code (`shareAsQr`) |
+| `qrCode` | `<div>` | Generated QR SVG container inside the share modal |
+| `qrLink` | `<p>` | Share link text under the QR code (`textContent`, click-selectable) |
+| `qrCopyBtn` | `<button>` | Copy-link button inside the QR modal |
 | `btnTheme` | `<button>` | Toggle light/dark theme |
 | `shareModal` | `<div>` | Share feedback modal overlay (`.modal-overlay`) |
 | `shareModalTitle` | `<h2>` | Modal title |
@@ -169,7 +175,7 @@ All shortcuts detect the platform (User-Agent Client Hints, falling back to `nav
 | `Ctrl+Shift+Z` | `document.execCommand('redo')` | Alternate redo shortcut |
 | `Ctrl+D` | `toggleTheme()` | Switches between light/dark |
 | `Ctrl+M` | `cycleMathMode()` | Cycles math mode: Off → $ → $$ → $+$$ → LaTeX → All (disabled in Standard Markdown mode) |
-| `Escape` | Closes share modal if open, else settings menu, else `setViewMode('split')` | Closes modal/menu or resets to split view |
+| `Escape` | Closes share modal if open, else the Share dropdown, else settings menu, else `setViewMode('split')` | Closes modal/menu or resets to split view |
 | `Tab` | Inserts 2 spaces | Overrides native tab focus behavior |
 
 Shortcut handlers call `e.preventDefault()` to suppress default browser behavior.
@@ -198,13 +204,21 @@ Shortcut handlers call `e.preventDefault()` to suppress default browser behavior
 
 ### Sharing & Link Import
 
-**Share** (`shareFile`):
+The **Share** button opens a dropdown (same menu pattern as the settings gear) with two choices: **Copy link** and **QR code**.
+
+**Copy link** (`shareFile`):
 1. Builds a share link from the page URL plus a URL fragment. Content is **DEFLATE-compressed** (native `CompressionStream`, no dependencies) and **base64url-encoded** as `#z=1.<payload>&filename=<encoded>` when that produces a shorter link; tiny docs or unsupported browsers fall back to the legacy `#content=<encoded>&filename=<encoded>` form
 2. Content travels only in the fragment — never sent to any server — so links work for both hosted and `file://` URLs
 3. If the final link would exceed `SHARE_URL_MAX_LENGTH` (15,000 chars, after compression), a modal explains the file is too big to share by link and suggests saving the `.md` file instead. Very long links may be truncated by chat apps (e.g. Discord) — email or a direct browser paste is safer
 4. Copies the link via `navigator.clipboard`, with a hidden-textarea + `execCommand('copy')` fallback for non-secure contexts like `file://`
 5. If the clipboard is blocked, the link is placed in the address bar and a modal tells the user to copy it manually
 6. On success the Share button flashes "Copied!" for 1.5s
+
+**QR code** (`shareAsQr`): builds the same link, then renders it as a scannable QR code in the share modal (with the link text and a Copy button alongside).
+
+- **Capacity calculation:** a share link is pure ASCII (page URL + base64url payload + percent-encoded filename), so QR *byte mode* applies. The largest QR version (40, 177×177 modules) holds **2,953 bytes at error-correction level L and 2,331 at M** (Q/H hold 1,663/1,273) — far below the 15,000-char link cap, so only shorter links can be QR codes at all. The effective payload budget is `2331 − len(page URL) − len("#z=1.") − len("&filename=" + encoded filename)` bytes; after base64url's ~4/3 inflation that is roughly 1.7 KB of DEFLATE output for a typical hosted URL, i.e. on the order of 4–8 KB of typical Markdown (exact value depends on how compressible the text is)
+- Medium error correction (M) is preferred; if the link only fits at low correction (L), the code is generated at L with a "dense code — scan close up" note. Beyond 2,953 bytes a modal explains the limit with the actual byte count and suggests shortening the document, Copy link, or Save
+- Generation uses **qrcode-generator 1.4.4** (MIT, jsDelivr CDN), **lazy-loaded on first QR use** so ordinary page loads pay nothing; if it can't load (offline), a modal falls back to Copy link. The code is rendered as scalable SVG on a white quiet zone, so it scans identically in light and dark themes
 
 **Link import** (`loadState`, on load):
 1. Checks whether the URL hash carries `z` (compressed, versioned) or `content` / `filename` params (`URLSearchParams` decodes exactly once — a second `decodeURIComponent` would break legacy content containing literal `%`)

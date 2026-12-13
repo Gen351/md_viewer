@@ -1192,6 +1192,51 @@ body {
   display: flex;
 }
 
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* QR view inside the share modal: white quiet zone so the code scans the
+   same in both themes; the SVG scales to the dialog width. */
+.qr-code {
+  max-width: 280px;
+  margin: 0 auto 1rem;
+  padding: 0.5rem;
+  background: #fff;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.qr-code svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.qr-code.hidden,
+.qr-link.hidden,
+#qrCopyBtn.hidden {
+  display: none;
+}
+
+.qr-link {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.625rem;
+  margin-bottom: 1rem;
+  max-height: 4.5rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 /* Between tablet and desktop widths the header runs out of room first:
    collapse Open/Save/Share to icon-only (labels return on wide screens) and
    let the filename pill shrink instead of squeezing the controls. */
