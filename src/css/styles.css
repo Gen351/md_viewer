@@ -1396,3 +1396,103 @@ body {
     transition: none;
   }
 }
+
+/* Export PDF (native print): only the preview prints, full paper width,
+   in a forced light palette regardless of the on-screen theme, at zoom 1
+   regardless of the on-screen content zoom. Syntax-highlight token colors
+   come from the highlight.js stylesheet and are kept as-is (exact). */
+@media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --bg-app: #ffffff;
+    --bg-primary: #ffffff;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f0f1f4;
+    --bg-header: #ffffff;
+    --text-primary: #16181d;
+    --text-secondary: #3f4654;
+    --text-muted: #6b7280;
+    --border-color: #d9dce2;
+    --border-light: #e5e7ec;
+    --accent: #5e6ad2;
+    --accent-hover: #5e6ad2;
+    --accent-light: #eef0fb;
+    --code-bg: #f4f5f7;
+    --selection-bg: #5e6ad2;
+    --selection-fg: #ffffff;
+  }
+
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #ffffff;
+  }
+
+  body {
+    display: block;
+  }
+
+  .app-header,
+  .editor-pane,
+  .pane-divider,
+  .modal-overlay,
+  .snap-hint {
+    display: none !important;
+  }
+
+  .app-main {
+    display: block;
+    overflow: visible;
+    height: auto;
+    min-height: 0;
+  }
+
+  .preview-pane {
+    overflow: visible;
+    background: #ffffff;
+  }
+
+  .preview {
+    zoom: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .preview,
+  .preview * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Screen-only affordances never reach paper. */
+  .preview .anchor,
+  .preview .copy-btn {
+    display: none !important;
+  }
+
+  .preview h1,
+  .preview h2,
+  .preview h3 {
+    break-after: avoid;
+  }
+
+  .preview pre,
+  .preview table,
+  .preview blockquote,
+  .preview img {
+    break-inside: avoid;
+  }
+
+  .preview p {
+    orphans: 3;
+    widows: 3;
+  }
+}
+
+@page {
+  margin: 18mm 16mm;
+}

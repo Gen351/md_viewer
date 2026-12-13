@@ -210,6 +210,7 @@
     btnShareCopy: null,
     btnShareQr: null,
     shareMenu: null,
+    btnPdf: null,
     btnTheme: null,
     fileInput: null,
     filenameDisplay: null,
@@ -360,6 +361,7 @@
     elements.btnShareCopy = document.getElementById('btnShareCopy');
     elements.btnShareQr = document.getElementById('btnShareQr');
     elements.shareMenu = document.getElementById('shareMenu');
+    elements.btnPdf = document.getElementById('btnPdf');
     elements.btnTheme = document.getElementById('btnTheme');
     elements.fileInput = document.getElementById('fileInput');
     elements.filenameDisplay = document.getElementById('filenameDisplay');
@@ -1852,6 +1854,28 @@
     }
   }
 
+  // Export PDF via the browser's print pipeline: the @media print
+  // stylesheet prints ONLY the preview (full paper width, forced light
+  // palette, zoom 1), so the PDF keeps the exact preview formatting —
+  // selectable text and vector MathJax — unlike canvas-screenshot
+  // libraries (html2canvas/jsPDF), which rasterize the page and break on
+  // MathJax's absolutely-positioned glyphs. The user picks "Save as PDF"
+  // in the print dialog; browsers offer no silent JS-to-PDF file write.
+  async function exportPdf() {
+    if (!elements.editor.value.trim()) {
+      openShareModal('Nothing to export', 'The editor is empty. Write something first, then export it as a PDF.');
+      return;
+    }
+    closeShareMenu();
+    // Commit the latest keystrokes synchronously, persist, then give the
+    // trailing enhance pass (250ms) time to typeset any new math and
+    // highlight code before the print snapshot is taken.
+    renderPreview();
+    flushSave();
+    await new Promise(resolve => setTimeout(resolve, 450));
+    window.print();
+  }
+
   function undo() {
     elements.editor.focus();
     document.execCommand('undo');
@@ -1944,6 +1968,7 @@
     elements.btnShare.addEventListener('click', toggleShareMenu);
     elements.btnShareCopy.addEventListener('click', shareFile);
     elements.btnShareQr.addEventListener('click', shareAsQr);
+    elements.btnPdf.addEventListener('click', exportPdf);
     elements.fileInput.addEventListener('change', handleFileSelect);
 
     elements.menuBtn.addEventListener('click', toggleMenu);

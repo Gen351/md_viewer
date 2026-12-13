@@ -94,6 +94,7 @@ Document state is **per-tab** (`sessionStorage` — each tab keeps its own file,
 | `qrCode` | `<div>` | Generated QR SVG container inside the share modal |
 | `qrLink` | `<p>` | Share link text under the QR code (`textContent`, click-selectable) |
 | `qrCopyBtn` | `<button>` | Copy-link button inside the QR modal |
+| `btnPdf` | `<button>` | Export preview as PDF (native print dialog) |
 | `btnTheme` | `<button>` | Toggle light/dark theme |
 | `shareModal` | `<div>` | Share feedback modal overlay (`.modal-overlay`) |
 | `shareModalTitle` | `<h2>` | Modal title |
@@ -201,6 +202,11 @@ Shortcut handlers call `e.preventDefault()` to suppress default browser behavior
 - Generates object URL, creates temporary `<a>` element with `download` attribute
 - Programmatically clicks it, then removes element and revokes URL
 - Adopts the download filename as `state.filename` (badge, tab title, and persisted name), since this is the only save path in browsers without the File System Access API
+
+**Export PDF** (`exportPdf`):
+- Uses the browser's native print pipeline (`window.print()`) instead of a canvas-screenshot library (e.g. html2canvas + jsPDF): the preview is real HTML/CSS with MathJax typeset in the DOM, so printing produces a true vector PDF — selectable text, crisp math and code — whereas canvas rasterization turns everything into pixels and breaks on MathJax's absolutely-positioned glyphs and modern CSS color functions
+- The `@media print` stylesheet prints **only the preview**: header, editor, divider, and modal are hidden, the preview expands to full paper width at zoom 1 (screen zoom ignored) with `@page` margins (18mm/16mm), and a forced light palette is applied regardless of the on-screen theme (highlight.js token colors are kept exact). Heading/copy-button affordances are hidden and blocks avoid page-break splits where practical
+- Before printing, the latest render is committed synchronously and the trailing enhance pass is given a moment to finish MathJax typesetting / code highlighting, so the PDF never captures raw TeX placeholders. The user saves the PDF from the print dialog ("Save as PDF") — browsers expose no silent JS-to-PDF file write
 
 ### Sharing & Link Import
 
