@@ -1496,3 +1496,57 @@ body {
 @page {
   margin: 18mm 16mm;
 }
+
+/* Print-only QR last page (see #printQrPage): never shown on screen. */
+.print-qr-page {
+  display: none;
+}
+
+@media print {
+  .print-qr-page.has-qr {
+    display: block;
+    break-before: page;
+    text-align: center;
+  }
+
+  .print-qr-code {
+    width: min(150mm, 100%);
+    margin: 10mm auto 8mm;
+    padding: 4mm;
+    background: #ffffff;
+    border: 1px solid var(--border-light);
+    border-radius: 4mm;
+  }
+
+  .print-qr-code svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* Sharp module edges when the print pipeline rasterizes the SVG. */
+    shape-rendering: crispEdges;
+  }
+
+  /* Empty in the normal QR case; only the too-long fallback gets a note. */
+  .print-qr-note {
+    margin: 0 auto 6mm;
+    max-width: 140mm;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+
+  .print-qr-note:empty {
+    display: none;
+  }
+
+  .print-qr-link {
+    display: block;
+    margin: 0 auto;
+    max-width: 160mm;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    color: var(--accent);
+  }
+}

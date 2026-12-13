@@ -179,6 +179,14 @@
     <div class="snap-hint hidden" id="snapHint" aria-hidden="true"></div>
   </main>
 
+  <!-- Print-only last page (populated by exportPdf at export time, cleared
+       on afterprint): big QR code with the share link below it. -->
+  <section class="print-qr-page" id="printQrPage" aria-hidden="true">
+    <div class="print-qr-code" id="printQrCode"></div>
+    <p class="print-qr-note" id="printQrNote"></p>
+    <a class="print-qr-link" id="printQrLink" target="_blank" rel="noopener noreferrer"></a>
+  </section>
+
   <div class="modal-overlay hidden" id="shareModal">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
       <h2 class="modal-title" id="shareModalTitle"></h2>

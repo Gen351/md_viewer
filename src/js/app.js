@@ -222,6 +222,10 @@
     qrCode: null,
     qrLink: null,
     qrCopyBtn: null,
+    printQrPage: null,
+    printQrCode: null,
+    printQrLink: null,
+    printQrNote: null,
     mathjaxScript: null,
     menuBtn: null,
     settingsMenu: null,
@@ -373,6 +377,10 @@
     elements.qrCode = document.getElementById('qrCode');
     elements.qrLink = document.getElementById('qrLink');
     elements.qrCopyBtn = document.getElementById('qrCopyBtn');
+    elements.printQrPage = document.getElementById('printQrPage');
+    elements.printQrCode = document.getElementById('printQrCode');
+    elements.printQrLink = document.getElementById('printQrLink');
+    elements.printQrNote = document.getElementById('printQrNote');
     elements.mathjaxScript = document.getElementById('mathjaxScript');
     elements.menuBtn = document.getElementById('menuBtn');
     elements.settingsMenu = document.getElementById('settingsMenu');
@@ -1768,7 +1776,11 @@
   // Builds the QR SVG for a link, preferring medium error correction and
   // falling back to low (denser, less forgiving to scan) when only low
   // fits. Returns null when even Version 40-L cannot hold the link.
-  function buildQrSvg(link) {
+  // cellSize/margin are in px of the SVG's intrinsic grid: the on-screen
+  // modal scales it (2 is plenty), but the browser rasterizes this SVG when
+  // printing, so the PDF copy uses a much larger cell size to stay sharp at
+  // 150mm instead of a blurry upscale.
+  function buildQrSvg(link, cellSize = 2, margin = 8) {
     const bytes = qrByteLength(link);
     let level = 'M';
     if (bytes > QR_BYTE_CAPACITY.M) {
@@ -1781,7 +1793,7 @@
     const qr = window.qrcode(0, level);
     qr.addData(link);
     qr.make();
-    return { svg: qr.createSvgTag(2, 8), level, bytes };
+    return { svg: qr.createSvgTag(cellSize, margin), level, bytes };
   }
 
   function openQrModal(link, built) {
@@ -1861,17 +1873,74 @@
   // libraries (html2canvas/jsPDF), which rasterize the page and break on
   // MathJax's absolutely-positioned glyphs. The user picks "Save as PDF"
   // in the print dialog; browsers offer no silent JS-to-PDF file write.
+  // Populates the print-only QR last page for exportPdf: the share link as
+  // a clickable anchor, plus a big QR above it when the link fits QR
+  // capacity. Too-long links (but still shareable) get a link-only page
+  // with an explanatory note; links beyond the share cap, or any failure
+  // building one, simply omit the extra page.
+  async function preparePrintQr() {
+    clearPrintQr();
+    const content = elements.editor.value;
+    const filename = state.filename || 'untitled.md';
+    let link;
+    try {
+      link = await buildShareLink(content, filename);
+    } catch (e) {
+      console.error('Failed to build share link for PDF:', e);
+      return;
+    }
+    if (link.length > SHARE_URL_MAX_LENGTH) return;
+
+    const bytes = qrByteLength(link);
+    elements.printQrLink.textContent = link;
+    elements.printQrLink.href = link;
+    elements.printQrPage.classList.add('has-qr');
+
+    if (bytes > QR_BYTE_CAPACITY.L) {
+      elements.printQrNote.textContent =
+        'Share link is ' + bytes.toLocaleString() + ' bytes — too long for a QR code ' +
+        '(max ' + QR_BYTE_CAPACITY.L.toLocaleString() + ' bytes). Open the link below instead:';
+      return;
+    }
+    try {
+      await loadQrLib();
+      // Large module grid: this SVG is rasterized at print time, not shown
+      // scaled on screen, so resolution comes from the intrinsic size.
+      const built = buildQrSvg(link, 8, 32);
+      if (built) {
+        elements.printQrCode.innerHTML = built.svg;
+      } else {
+        elements.printQrNote.textContent = 'QR code unavailable — open the link below instead:';
+      }
+    } catch (e) {
+      console.error('Print QR generation failed:', e);
+      elements.printQrNote.textContent = 'QR code unavailable — open the link below instead:';
+    }
+  }
+
+  function clearPrintQr() {
+    if (!elements.printQrPage) return;
+    elements.printQrPage.classList.remove('has-qr');
+    elements.printQrCode.innerHTML = '';
+    elements.printQrLink.textContent = '';
+    elements.printQrLink.removeAttribute('href');
+    elements.printQrNote.textContent = '';
+  }
+
   async function exportPdf() {
     if (!elements.editor.value.trim()) {
       openShareModal('Nothing to export', 'The editor is empty. Write something first, then export it as a PDF.');
       return;
     }
     closeShareMenu();
-    // Commit the latest keystrokes synchronously, persist, then give the
-    // trailing enhance pass (250ms) time to typeset any new math and
-    // highlight code before the print snapshot is taken.
+    // Commit the latest keystrokes synchronously, persist, prepare the QR
+    // last page, then give the trailing enhance pass (250ms) time to
+    // typeset any new math and highlight code before the print snapshot.
+    // The QR page is cleared by the afterprint listener (see bindEvents),
+    // once the dialog closes or the user prints a second time via Ctrl+P.
     renderPreview();
     flushSave();
+    await preparePrintQr();
     await new Promise(resolve => setTimeout(resolve, 450));
     window.print();
   }
@@ -2065,6 +2134,8 @@
     // Never lose a trailing throttled save when the tab goes away. The
     // flush is idempotent, so registering both is safe.
     window.addEventListener('pagehide', flushSave);
+    // The print QR page only exists for the export that generated it.
+    window.addEventListener('afterprint', clearPrintQr);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushSave();
     });
