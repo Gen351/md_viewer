@@ -1165,6 +1165,8 @@ body {
 .modal-dialog {
   max-width: 420px;
   width: 100%;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   padding: 1.5rem;
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -1198,10 +1200,17 @@ body {
   gap: 0.5rem;
 }
 
+/* QR view gets a wider dialog than plain text modals (toggled by JS). */
+.modal-dialog.qr-dialog {
+  max-width: 560px;
+}
+
 /* QR view inside the share modal: white quiet zone so the code scans the
-   same in both themes; the SVG scales to the dialog width. */
+   same in both themes. Sized up to 480px so dense (Version 40) codes stay
+   scannable, but capped by viewport height so the dialog never needs to
+   scroll on short screens. */
 .qr-code {
-  max-width: 280px;
+  width: min(480px, 100%, max(220px, calc(100dvh - 18rem)));
   margin: 0 auto 1rem;
   padding: 0.5rem;
   background: #fff;

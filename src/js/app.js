@@ -214,6 +214,7 @@
     fileInput: null,
     filenameDisplay: null,
     shareModal: null,
+    modalDialog: null,
     shareModalTitle: null,
     shareModalMessage: null,
     shareModalClose: null,
@@ -363,6 +364,7 @@
     elements.fileInput = document.getElementById('fileInput');
     elements.filenameDisplay = document.getElementById('filenameDisplay');
     elements.shareModal = document.getElementById('shareModal');
+    elements.modalDialog = document.querySelector('.modal-dialog');
     elements.shareModalTitle = document.getElementById('shareModalTitle');
     elements.shareModalMessage = document.getElementById('shareModalMessage');
     elements.shareModalClose = document.getElementById('shareModalClose');
@@ -1649,6 +1651,7 @@
     [elements.qrCode, elements.qrLink, elements.qrCopyBtn].forEach(el => {
       if (el) el.classList.add('hidden');
     });
+    if (elements.modalDialog) elements.modalDialog.classList.remove('qr-dialog');
     elements.shareModal.classList.remove('hidden');
     elements.shareModalClose.focus();
   }
@@ -1681,6 +1684,7 @@
   }
 
   function closeShareModal() {
+    if (elements.modalDialog) elements.modalDialog.classList.remove('qr-dialog');
     elements.shareModal.classList.add('hidden');
     if (elements.btnShare) elements.btnShare.focus();
   }
@@ -1791,6 +1795,7 @@
     elements.qrLink.classList.remove('hidden');
     elements.qrCopyBtn.classList.remove('hidden');
     elements.qrCopyBtn.textContent = 'Copy link';
+    if (elements.modalDialog) elements.modalDialog.classList.add('qr-dialog');
     elements.shareModal.classList.remove('hidden');
     elements.shareModalClose.focus();
   }
